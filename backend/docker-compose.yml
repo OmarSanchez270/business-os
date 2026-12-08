@@ -1,0 +1,67 @@
+version: '3.9'
+
+# ═══════════════════════════════════════════════════════════════
+#  Business OS — Stack de desarrollo local
+#  PostgreSQL 16 + Redis 7 + pgAdmin (opcional)
+#
+#  Comandos:
+#    docker compose up -d        → levantar
+#    docker compose down         → detener
+#    docker compose down -v      → detener + borrar datos
+#    docker compose logs -f db   → ver logs de postgres
+# ═══════════════════════════════════════════════════════════════
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: bizos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bizos
+      POSTGRES_PASSWORD: bizos_dev
+      POSTGRES_DB: bizos
+    ports:
+      - "5432:5432"
+    volumes:
+      - bizos_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bizos -d bizos"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: bizos-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - bizos_redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # pgAdmin — UI web para inspeccionar la DB (opcional)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: bizos-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@bizos.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    volumes:
+      - bizos_pgadmin_data:/var/lib/pgadmin
+    profiles:
+      - tools  # solo arranca con: docker compose --profile tools up -d
+
+volumes:
+  bizos_db_data:
+  bizos_redis_data:
+  bizos_pgadmin_data:
